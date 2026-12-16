@@ -1,0 +1,24 @@
+/* 背景微动：两层柔和光斑在页面最底下极慢地漂移（只动 transform，交给合成层，不重排不重绘）。
+   关闭动效（html 没有 .jym-on）或系统“减弱动态效果”时完全静止。 */
+body::before,body::after{content:"";position:fixed;z-index:-1;pointer-events:none;border-radius:50%;will-change:transform}
+body::before{width:120vmax;height:120vmax;left:-35vmax;top:-70vmax;
+  background:radial-gradient(closest-side,rgba(132,87,238,.16),rgba(132,87,238,.06) 55%,rgba(132,87,238,0))}
+body::after{width:100vmax;height:100vmax;right:-45vmax;bottom:-60vmax;
+  background:radial-gradient(closest-side,rgba(79,92,240,.13),rgba(79,92,240,.05) 55%,rgba(79,92,240,0))}
+@media (prefers-color-scheme:dark){
+  body::before{background:radial-gradient(closest-side,rgba(132,87,238,.22),rgba(132,87,238,.08) 55%,rgba(132,87,238,0))}
+  body::after{background:radial-gradient(closest-side,rgba(56,112,240,.16),rgba(56,112,240,.06) 55%,rgba(56,112,240,0))}
+}
+html.jym-on body::before{animation:jy-drift-a 46s ease-in-out infinite alternate}
+html.jym-on body::after{animation:jy-drift-b 58s ease-in-out infinite alternate}
+@keyframes jy-drift-a{
+  0%{transform:translate3d(0,0,0) scale(1)}
+  50%{transform:translate3d(14vmax,9vmax,0) scale(1.08)}
+  100%{transform:translate3d(30vmax,3vmax,0) scale(.96)}
+}
+@keyframes jy-drift-b{
+  0%{transform:translate3d(0,0,0) scale(1)}
+  50%{transform:translate3d(-16vmax,-10vmax,0) scale(1.1)}
+  100%{transform:translate3d(-6vmax,-22vmax,0) scale(1)}
+}
+@media (prefers-reduced-motion:reduce){html.jym-on body::before,html.jym-on body::after{animation:none}}

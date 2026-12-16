@@ -1,0 +1,13 @@
+/* 顶部点阵屏：沿用 .semester-card 的位置、外边距、圆角、底色和阴影，只把高度钉成原卡的高度 */
+.semester-card.dm-card{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;height:106px;min-height:0;padding:7px;overflow:hidden}
+@media(max-width:650px){.semester-card.dm-card{height:100px;padding:6px}}
+.dm-scr{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#06070d;overflow:hidden;cursor:pointer;
+ touch-action:pan-y;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+ box-shadow:0 0 0 1px rgba(0,0,0,.6),0 2px 10px rgba(0,0,0,.7) inset;transition:transform .35s cubic-bezier(.2,.9,.25,1.15)}
+.dm-scr:active{transform:scale(.985)}
+.dm-scr:focus-visible{outline:2px solid #ffb04a;outline-offset:2px}
+.dm-scr canvas{display:block;flex:none}
+.dm-scr .dm-glow{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);opacity:.75;mix-blend-mode:screen;pointer-events:none}
+.dm-scr:after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:12px;
+ background:linear-gradient(170deg,rgba(255,255,255,.10),rgba(255,255,255,.02) 38%,transparent 40%),repeating-linear-gradient(0deg,rgba(0,0,0,.10) 0 1px,transparent 1px 3px)}
+@media(prefers-reduced-motion:reduce){.dm-scr{transition:none}.dm-scr:active{transform:none}}

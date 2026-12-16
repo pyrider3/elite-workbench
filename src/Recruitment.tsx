@@ -1,29 +1,105 @@
-import RecruitEntrances from './RecruitEntrances';
-import {useEffect,useState} from 'react';
-import {Plus,ArrowUp,ArrowDown,X,Check,ExternalLink,Download,ChevronRight} from 'lucide-react';
-import Select from './Select';
-import {responseSummary,resultsTable} from '../lib/recruit-results';
-type Item=Record<string,any>;
-const types:Record<string,string>={text:'短文本',textarea:'长文本',number:'数字',phone:'电话',email:'邮箱',radio:'单选',checkbox:'多选',select:'下拉选择'};
-async function api(path:string,body?:Item){const r=await fetch('/api'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});const data=await r.json();if(!r.ok)throw Error(data.error||'请求失败');return data}
-const newField=()=>({id:crypto.randomUUID(),label:'新字段',type:'text',required:false,options:[]});
-export function FormFields({form,answers,setAnswers,disabled=false}:{form:Item,answers:Item,setAnswers:(answers:Item)=>void,disabled?:boolean}){return <>{form.fields.map((f:Item)=><fieldset className="recruit-public-field" key={f.id}><legend>{f.label}{f.required&&<span> *</span>}</legend>{['radio','checkbox'].includes(f.type)?<div className="recruit-choices">{f.options.map((option:string)=><label key={option}><input type={f.type} name={f.id} disabled={disabled} checked={f.type==='checkbox'?(answers[f.id]||[]).includes(option):answers[f.id]===option} onChange={e=>setAnswers({...answers,[f.id]:f.type==='checkbox'?(e.target.checked?[...(answers[f.id]||[]),option]:(answers[f.id]||[]).filter((x:string)=>x!==option)):option})}/>{option}</label>)}</div>:f.type==='select'?<Select aria-label={f.label} disabled={disabled} value={answers[f.id]||''} onChange={e=>setAnswers({...answers,[f.id]:e.target.value})}><option value="">请选择</option>{f.options.map((x:string)=><option key={x}>{x}</option>)}</Select>:f.type==='textarea'?<textarea aria-label={f.label} required={f.required} maxLength={2000} rows={3} value={answers[f.id]||''} disabled={disabled} onChange={e=>setAnswers({...answers,[f.id]:e.target.value})}/>:<input aria-label={f.label} type={f.type==='phone'?'tel':f.type==='text'?'text':f.type} required={f.required} maxLength={2000} value={answers[f.id]||''} disabled={disabled} onChange={e=>setAnswers({...answers,[f.id]:e.target.value})}/>}</fieldset>)}</>}
-export function PublicRecruitment({slot}:{slot:string}){const[data,setData]=useState<Item|null>(null),[answers,setAnswers]=useState<Item>({}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[done,setDone]=useState(false),[submissionId]=useState(()=>crypto.randomUUID());useEffect(()=>{api('/forms/'+slot).then(setData).catch(e=>setError(e.message))},[slot]);useEffect(()=>{document.title=data?.form?.title||data?.title||'报名表'},[data]);useEffect(()=>{if(data?.state!=='scheduled')return;let active=true;const poll=()=>api('/forms/'+slot).then(x=>{if(active)setData(x)}).catch(()=>{});const remaining=Math.max(0,Number(data.opensAt)-Number(data.serverTime));const timer=setTimeout(poll,Math.min(remaining+300,2147483647));const interval=setInterval(poll,30000);return()=>{active=false;clearTimeout(timer);clearInterval(interval)}},[slot,data?.state,data?.opensAt]);return <main className="recruit-public"><div className="recruit-brand">{data?.form?.title||data?.title||'报名表'}</div><section className="panel">{!data?<p>{error||'正在读取表单…'}</p>:data.state!=='open'?<><h1>{({unpublished:'此入口暂未发布',paused:'报名已暂停',scheduled:'报名尚未开始',closed:'报名已结束',full:'名额已满'} as Item)[data.state]}</h1>{data.state==='scheduled'&&data.opensAt&&<div className="recruit-start-time"><span>报名开始时间（北京时间）</span><strong>{new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(data.opensAt))}</strong><small>到点后页面会自动检查开放状态</small></div>}<p className="muted">{data.state==='scheduled'?'请在开始时间后填写报名表。':data.state==='full'?'本表单已达到收取上限，感谢关注。':'请留意主办方的开放通知。'}</p></>:done?<div className="recruit-success"><Check size={32}/><h1>提交成功</h1><p>你的填写结果已收到，请勿重复提交。</p></div>:<><h1>{data.form.title}</h1><p className="recruit-description">{data.form.description}</p><form onSubmit={async e=>{e.preventDefault();if(busy)return;setBusy(true);setError('');try{await api('/forms/submit',{slot:data.slot,versionId:data.form.id,answers,submissionId});setDone(true)}catch(e:any){setError(e.message)}finally{setBusy(false)}}}><FormFields form={data.form} answers={answers} setAnswers={setAnswers} disabled={busy}/>{error&&<p role="alert" className="entry-error">{error}</p>}<button className="primary wide" disabled={busy}>{busy?'正在提交…':'提交表单'}<Check size={16}/></button></form></>}</section></main>}
-const initial=()=>({title:'',description:'',fields:[{...newField(),label:'姓名',required:true},{...newField(),label:'联系电话',type:'phone',required:true}]});
-export default function RecruitmentManager(){const[data,setData]=useState<Item>({forms:[],routes:[],versions:[],responses:[]}),[tab,setTab]=useState('routes'),[draft,setDraft]=useState<Item>(initial),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState(''),[preview,setPreview]=useState(false),[answers,setAnswers]=useState<Item>({}),[publishSlot,setPublishSlot]=useState(''),[resultVersion,setResultVersion]=useState(''),[query,setQuery]=useState(''),[page,setPage]=useState(1),[selected,setSelected]=useState<Item|null>(null);
- const load=()=>api('/admin/recruit/data').then(setData);useEffect(()=>{load().catch(e=>setError(e.message))},[]);
- async function action(path:string,payload:Item){if(busy)return false;setBusy(true);setError('');setMessage('');try{const r=await api(path,payload);await load();setMessage('已保存');return r}catch(e:any){setError(e.message);return false}finally{setBusy(false)}}
- function change(patch:Item){setDraft({...draft,...patch});setDirty(true)}
- function field(index:number,patch:Item){change({fields:draft.fields.map((f:Item,i:number)=>i===index?{...f,...patch}:f)})}
- function move(i:number,step:number){const fields=[...draft.fields];[fields[i],fields[i+step]]=[fields[i+step],fields[i]];change({fields})}
- function exportResults(){const escape=(v:any)=>'"'+String(v??'').replace(/^[=+@-]/,"'").replaceAll('"','""')+'"';const rows=resultsTable(results);const a=document.createElement('a'),url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(escape).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='招募表单结果.csv';a.click();URL.revokeObjectURL(url)}
- useEffect(()=>{if(!selected)return;const old=document.body.style.overflow;document.body.style.overflow='hidden';const close=(e:KeyboardEvent)=>{if(e.key==='Escape')setSelected(null)};document.addEventListener('keydown',close);return()=>{document.body.style.overflow=old;document.removeEventListener('keydown',close)}},[selected]);
- const results=data.responses.filter((r:Item)=>(!resultVersion||r.versionId===resultVersion)&&(!query||JSON.stringify(r.answers).includes(query))).sort((a:Item,b:Item)=>b.createdAt-a.createdAt),pages=Math.max(1,Math.ceil(results.length/12)),current=Math.min(page,pages);
- return <div className="recruit-manager"><div className="section-head"><div><h2>招募表单管理</h2><p className="muted">制作表单 · 发布入口 · 查看结果</p></div></div><div className="recruit-tabs">{[['routes','报名入口'],['editor','制作表单'],['results','收到的结果']].map(([v,l])=><button key={v} type="button" aria-pressed={tab===v} onClick={()=>setTab(v)}>{l}</button>)}</div>{error&&<p className="entry-error" role="alert">{error}</p>}{message&&<p role="status" className="recruit-message">{message}</p>}
- {tab==='routes'&&<RecruitEntrances data={data} busy={busy} action={action} onCreateForm={()=>setTab('editor')} onResults={versionId=>{setResultVersion(versionId);setPage(1);setTab('results')}}/>}
- {tab==='editor'&&<><div className="recruit-editor-top"><Select aria-label="选择草稿" value={draft.id||''} onChange={e=>{if(dirty&&!confirm('当前修改尚未保存，确定切换草稿？'))return;setDraft(data.forms.find((f:Item)=>f.id===e.target.value)||initial());setDirty(false);setPreview(false)}}><option value="">新建表单</option>{data.forms.map((f:Item)=><option key={f.id} value={f.id}>{f.title}</option>)}</Select><button onClick={()=>{setAnswers({});setPreview(!preview)}}>{preview?'返回编辑':'预览表单'}</button></div>{preview?<div className="recruit-preview"><h2>{draft.title||'未命名表单'}</h2><p>{draft.description}</p><FormFields form={draft} answers={answers} setAnswers={setAnswers}/><small>预览模式，不会提交或保存填写结果。</small></div>:<><label className="field"><span>表单标题</span><input value={draft.title} maxLength={100} onChange={e=>change({title:e.target.value})}/></label><label className="field"><span>介绍说明</span><textarea rows={2} value={draft.description} maxLength={2000} onChange={e=>change({description:e.target.value})}/></label><div className="recruit-fields">{draft.fields.map((f:Item,i:number)=><article key={f.id} className="recruit-field"><div className="recruit-field-head"><strong>字段 {i+1}</strong><div><button aria-label={'上移字段'+(i+1)} disabled={i===0||busy} onClick={()=>move(i,-1)}><ArrowUp size={14}/></button><button aria-label={'下移字段'+(i+1)} disabled={i===draft.fields.length-1||busy} onClick={()=>move(i,1)}><ArrowDown size={14}/></button><button aria-label={'删除字段'+(i+1)} disabled={busy} onClick={()=>change({fields:draft.fields.filter((_:Item,j:number)=>i!==j)})}><X size={14}/></button></div></div><label className="field"><span>字段名称</span><input value={f.label} maxLength={100} onChange={e=>field(i,{label:e.target.value})}/></label><Select aria-label={'字段'+(i+1)+'类型'} value={f.type} onChange={e=>field(i,{type:e.target.value})}>{Object.entries(types).map(([v,l])=><option key={v} value={v}>{l}</option>)}</Select>{['radio','checkbox','select'].includes(f.type)&&<label className="field"><span>选项（每行一个）</span><textarea rows={3} value={f.options.join('\n')} onChange={e=>field(i,{options:e.target.value.split('\n')})}/></label>}<label className="checkbox"><input type="checkbox" checked={f.required} onChange={e=>field(i,{required:e.target.checked})}/>必填</label></article>)}</div><button disabled={draft.fields.length>=40||busy} onClick={()=>change({fields:[...draft.fields,newField()]})}><Plus size={15}/>添加字段</button></>}
- <div className="recruit-publish"><button className="primary" disabled={busy||(!dirty&&!!draft.id)} onClick={async()=>{const r=await action('/admin/recruit/save',draft);if(r){const next=await api('/admin/recruit/data');setData(next);setDraft(next.forms.find((f:Item)=>f.id===r.id));setDirty(false)}}}>保存草稿</button><form onSubmit={async e=>{e.preventDefault();const slot=String(new FormData(e.currentTarget).get('slot'));if(!slot)return;const r=await action('/admin/recruit/publish',{slot,formId:draft.id});if(r)setTab('routes')}}><Select name="slot" aria-label="发布入口" value={publishSlot} onChange={e=>setPublishSlot(e.target.value)}><option value="">请选择报名入口</option>{data.routes.map((route:Item)=><option key={route.slot} value={route.slot}>{route.name}</option>)}</Select><button disabled={busy||dirty||!draft.id||!data.routes.length||!publishSlot}>发布表单</button></form><small>{dirty?'先保存修改，再发布。':'每次发布生成独立版本；请先在“报名入口”新增入口，再选择发布。'}</small></div></>}
- {tab==='results'&&<><div className="recruit-results-filter"><Select aria-label="结果版本" value={resultVersion} onChange={e=>{setResultVersion(e.target.value);setPage(1)}}><option value="">全部表单版本</option>{data.versions.map((v:Item)=><option key={v.id} value={v.id}>{v.title} · {new Date(v.publishedAt).toLocaleString('zh-CN')}</option>)}</Select><input aria-label="搜索填写结果" placeholder="搜索填写内容" value={query} onChange={e=>{setQuery(e.target.value);setPage(1)}}/><button disabled={!results.length} onClick={exportResults}><Download size={14}/>导出筛选结果</button></div><div className="recruit-results-heading"><strong>{resultVersion?data.versions.find((v:Item)=>v.id===resultVersion)?.title:results.length&&results.every((r:Item)=>r.formTitle===results[0].formTitle)?results[0].formTitle:'全部报名结果'}</strong><span>{results.length} 份</span></div><div className="recruit-result-list">{results.slice((current-1)*12,current*12).map((r:Item)=>{const summary=responseSummary(r);return <button type="button" className="recruit-result-row" key={r.id} onClick={()=>setSelected(r)}><div><strong>{summary.name}</strong><span>{summary.info||'点击查看填写详情'}</span>{!resultVersion&&results.some((x:Item)=>x.formTitle!==r.formTitle)&&<small>{r.formTitle} · {r.entryName||('历史入口 /'+r.slot)}</small>}</div><time>{new Date(r.createdAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}</time><ChevronRight size={16}/></button>})}</div>{!results.length&&<p className="compact-empty">暂无符合条件的结果</p>}{pages>1&&<div className="inline"><button disabled={current<=1} onClick={()=>setPage(current-1)}>上一页</button><span>{current} / {pages}</span><button disabled={current>=pages} onClick={()=>setPage(current+1)}>下一页</button></div>}</>}
- {selected&&<div className="overlay" onClick={()=>setSelected(null)}><section className="modal" role="dialog" aria-modal="true" aria-label="报名详情" onClick={e=>e.stopPropagation()}><header><h2>{responseSummary(selected).name}</h2><button className="icon" type="button" aria-label="关闭报名详情" onClick={()=>setSelected(null)}><X size={18}/></button></header><div className="recruit-detail-context"><strong>{selected.formTitle}</strong><span>{selected.entryName||('历史入口 /'+selected.slot)} · {new Date(selected.createdAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})}</span></div><dl className="detail-list">{selected.fields.map((f:Item)=><div key={f.id}><dt>{f.label}</dt><dd>{Array.isArray(selected.answers[f.id])?selected.answers[f.id].join('、')||'—':selected.answers[f.id]||'—'}</dd></div>)}</dl><button type="button" className="primary wide" onClick={()=>setSelected(null)}>关闭详情</button></section></div>}
- </div>
+import {useEffect,useMemo,useRef,useState} from 'react';
+import type {FormEvent} from 'react';
+import {Check,Clock,Users} from 'lucide-react';
+import FormFields from './RecruitFormFields';
+import RecruitList from './RecruitList';
+import RecruitEditor from './RecruitEditor';
+import RecruitResults from './RecruitResults';
+import {api} from './recruit-api';
+import type {Item} from './recruit-api';
+import {checkAnswers} from '../lib/recruit-ui.js';
+import {Presence} from './motion/presence';
+
+
+type Answers=Record<string,any>;
+export {FormFields};
+const stampText=(ms:number)=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(ms));
+const draftKey=(slot:string)=>'elite-signup-draft:'+slot;
+// A half-filled form survives a refresh or a dropped connection; storage may be unavailable, so never depend on it.
+const loadDraft=(slot:string):Answers=>{try{return JSON.parse(localStorage.getItem(draftKey(slot))||'{}')}catch{return {}}};
+const saveDraft=(slot:string,answers:Answers)=>{try{localStorage.setItem(draftKey(slot),JSON.stringify(answers))}catch{/* private mode */}};
+const clearDraft=(slot:string)=>{try{localStorage.removeItem(draftKey(slot))}catch{/* private mode */}};
+const STATE_TITLE:Record<string,string>={unpublished:'此入口暂未发布',paused:'报名已暂停',scheduled:'报名尚未开始',closed:'报名已结束',full:'名额已满'};
+
+export function PublicRecruitment({slot}:{slot:string}){
+ const[data,setData]=useState<Item|null>(null),[answers,setAnswers]=useState<Answers>({}),[errors,setErrors]=useState<Record<string,string>>({}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[done,setDone]=useState(false),[submissionId]=useState(()=>crypto.randomUUID()),restored=useRef(false);
+ useEffect(()=>{api('/forms/'+slot).then(setData).catch(e=>setError(e.message))},[slot]);
+ useEffect(()=>{document.title=data?.form?.title||data?.title||'报名表'},[data]);
+ useEffect(()=>{
+  if(data?.state!=='open'||restored.current)return;restored.current=true;
+  const saved=loadDraft(slot),keep:Answers={};
+  for(const f of data.form.fields){const v=saved[f.id];if(f.type==='checkbox'?Array.isArray(v)&&v.every((x:unknown)=>f.options.includes(x)):typeof v==='string'&&(!['radio','select'].includes(f.type)||f.options.includes(v)))keep[f.id]=v}
+  if(Object.keys(keep).length)setAnswers(keep);
+ },[data,slot]);
+ useEffect(()=>{
+  if(data?.state!=='scheduled')return;let active=true;
+  const poll=()=>api('/forms/'+slot).then(x=>{if(active)setData(x)}).catch(()=>{});
+  const remaining=Math.max(0,Number(data.opensAt)-Number(data.serverTime)),timer=setTimeout(poll,Math.min(remaining+300,2147483647)),interval=setInterval(poll,30000);
+  return()=>{active=false;clearTimeout(timer);clearInterval(interval)};
+ },[slot,data?.state,data?.opensAt]);
+ function update(next:Answers){
+  setAnswers(next);saveDraft(slot,next);
+  if(Object.keys(errors).length){const now=checkAnswers(data!.form,next);setErrors(Object.fromEntries(Object.keys(errors).filter(k=>now[k]).map(k=>[k,now[k]])))}
+ }
+ async function submit(e:FormEvent){
+  e.preventDefault();if(busy)return;setError('');
+  const found=checkAnswers(data!.form,answers);
+  if(Object.keys(found).length){
+   setErrors(found);const first=data!.form.fields.find((f:Item)=>found[f.id]);
+   requestAnimationFrame(()=>{const box=document.getElementById('rf-'+first.id);box?.scrollIntoView({block:'center',behavior:'smooth'});(box?.querySelector('input,textarea,button') as HTMLElement|null)?.focus({preventScroll:true})});
+   return;
+  }
+  setErrors({});setBusy(true);
+  try{await api('/forms/submit',{slot:data!.slot,versionId:data!.form.id,answers,submissionId});clearDraft(slot);setDone(true);window.scrollTo({top:0})}
+  catch(err:any){setError(err.message)}
+  finally{setBusy(false)}
+ }
+ const title=data?.form?.title||data?.title||'报名表';
+ return <main className="recruit-public"><div className="recruit-brand">{title}</div><section className="panel"><Presence k={!data?'load':data.state!=='open'?'closed':done?'done':'form'}>{
+  !data?<p>{error||'正在读取表单…'}</p>
+  :data.state!=='open'?<div className="recruit-state"><h1>{STATE_TITLE[data.state]}</h1>
+   {data.state==='scheduled'&&data.opensAt&&<div className="recruit-start-time"><span>报名开始时间（北京时间）</span><strong>{stampText(data.opensAt)}</strong><small>到点后页面会自动检查开放状态</small></div>}
+   <p className="muted">{data.state==='scheduled'?'请在开始时间后填写报名表。':data.state==='full'?'本表单已达到收取上限，感谢关注。':'请留意主办方的开放通知。'}</p></div>
+  :done?<div className="recruit-success"><Check size={32}/><h1>提交成功</h1><p>你的报名信息已收到，请勿重复提交，可以关闭页面了。</p></div>
+  :<div className="recruit-form-body"><h1>{data.form.title}</h1>
+   {data.form.description&&<p className="recruit-description">{data.form.description}</p>}
+   {(data.remaining!=null||data.closesAt)&&<div className="rc-public-meta">{data.remaining!=null&&<span><Users size={13}/>还剩 {data.remaining} 个名额</span>}{data.closesAt&&<span><Clock size={13}/>{stampText(data.closesAt)} 截止</span>}</div>}
+   <form noValidate onSubmit={submit}>
+    <FormFields form={data.form} answers={answers} setAnswers={update} errors={errors} disabled={busy}/>
+    <Presence>{Object.keys(errors).length>0&&<p role="alert" className="entry-error">还有 {Object.keys(errors).length} 项没有填好，已在上方标出。</p>}</Presence>
+    <Presence>{error&&<p role="alert" className="entry-error">{error}</p>}</Presence>
+    <button className="primary wide" disabled={busy}>{busy?'正在提交…':'提交报名'}<Check size={16}/></button>
+   </form></div>
+ }</Presence></section></main>;
+}
+
+type View={name:'list'}|{name:'edit',slot?:string}|{name:'results',slot:string};
+export default function RecruitmentManager(){
+ const[data,setData]=useState<Item>({forms:[],routes:[],versions:[],responses:[]}),[loaded,setLoaded]=useState(false),[view,setView]=useState<View>({name:'list'}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[highlight,setHighlight]=useState('');
+ const load=()=>api('/admin/recruit/data').then(x=>{setData(x);setLoaded(true);return x});
+ useEffect(()=>{load().catch(e=>setError(e.message))},[]);
+ const counts=useMemo(()=>{const m=new Map<string,number>();for(const r of data.responses)m.set(r.slot,(m.get(r.slot)||0)+1);return m},[data.responses]);
+ async function action(path:string,payload:Item){
+  if(busy)return false;setBusy(true);setError('');
+  try{const r=await api(path,payload);await load();return r}catch(e:any){setError(e.message);return false}finally{setBusy(false)}
+ }
+ const route=view.name==='list'?null:data.routes.find((r:Item)=>r.slot===('slot' in view?view.slot:''))||null;
+ function go(next:View){setView(next);setError('');setNotice('');window.scrollTo({top:0})}
+ return <div className="rc-manager">
+  <Presence>{error&&view.name!=='edit'&&<p className="entry-error" role="alert">{error}</p>}</Presence>
+  <Presence>{notice&&<p role="status" className="recruit-message">{notice}</p>}</Presence>
+  <Presence k={view.name+':'+('slot' in view?view.slot||'':'')}><div className="rc-view">
+  {view.name==='list'&&<div className="section-head rc-head"><div><h2>招募表单</h2><p className="muted">创建报名表、分享链接、查看名单</p></div></div>}
+  {view.name==='list'&&<RecruitList routes={data.routes} counts={counts} loaded={loaded} busy={busy} highlight={highlight}
+   onNew={()=>go({name:'edit'})} onEdit={slot=>go({name:'edit',slot})} onResults={slot=>go({name:'results',slot})}
+   onToggle={async(r)=>{const ok=await action('/admin/recruit/toggle',{slot:r.slot,enabled:!r.enabled});if(ok)setNotice(r.enabled?'已暂停，打开链接的人会看到「报名已暂停」。':'已重新开放报名。')}}
+   onArchive={async(r)=>{if(!confirm('归档「'+r.name+'」？\n\n链接会立即失效，这个报名和已收到的名单将不再显示在这里（数据仍保留在服务器备份中）。'))return;const ok=await action('/admin/recruit/archive',{slot:r.slot,_rev:r._rev});if(ok)setNotice('已归档。')}}/>}
+  {view.name==='edit'&&(view.slot&&!route?<p className="compact-empty">这个报名不存在或已归档。<button className="text-btn" onClick={()=>go({name:'list'})}>返回列表</button></p>
+   :<RecruitEditor key={route?.slot||'new'} route={route} version={route?data.versions.find((v:Item)=>v.id===route.versionId)||null:null} count={route?counts.get(route.slot)||0:0} busy={busy} error={error}
+    onBack={()=>go({name:'list'})}
+    onSave={async(payload)=>{const r=await action('/admin/recruit/campaign',payload);if(!r)return false;setView({name:'list'});setHighlight(r.slot);setNotice(payload.slot?(r.published?'已保存并更新线上表单，已收到的报名不受影响。':'已保存。'):'已创建并发布，链接可以分享了。');window.scrollTo({top:0});return true}}/>)}
+  {view.name==='results'&&(route?<RecruitResults route={route} responses={data.responses.filter((r:Item)=>r.slot===route.slot)} onBack={()=>go({name:'list'})} onEdit={()=>go({name:'edit',slot:route.slot})}/>
+   :<p className="compact-empty">这个报名不存在或已归档。<button className="text-btn" onClick={()=>go({name:'list'})}>返回列表</button></p>)}
+  </div></Presence>
+ </div>;
 }

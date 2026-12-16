@@ -1,0 +1,27 @@
+.jy-ritual{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;
+  background:rgba(12,15,34,.38);animation:jy-rit-bg .22s ease both;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.jy-ritual-fx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none}
+.jy-ritual-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 22px 14px;border-radius:20px;
+  background:linear-gradient(180deg,#121731,#0b0f22);
+  box-shadow:0 0 0 2px #5b5bf0,0 0 0 5px rgba(91,91,240,.18),0 24px 60px -12px rgba(8,10,30,.7),inset 0 1px 0 rgba(255,255,255,.06);
+  transform-origin:50% 60%;animation:jy-rit-stamp .52s cubic-bezier(.2,1.4,.4,1) both}
+.jy-ritual-card canvas{display:block}
+.jy-ritual-meta{margin:0;font:600 12.5px/1.2 "Noto Sans SC",system-ui,sans-serif;color:#aeb5e8;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.jy-ritual-meta:empty{display:none}
+.jy-ritual-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.jy-ritual.out{animation:jy-rit-out .26s ease both}
+.jy-ritual.out .jy-ritual-card{animation:jy-rit-lift .26s ease both}
+/* 盖章：从大、斜、透明落下，压一下再回弹，最后保持一点倾斜 */
+@keyframes jy-rit-stamp{
+  0%{opacity:0;transform:scale(1.9) rotate(-14deg)}
+  55%{opacity:1;transform:scale(.94) rotate(-3deg)}
+  75%{transform:scale(1.03) rotate(-4deg)}
+  100%{opacity:1;transform:scale(1) rotate(-3deg)}
+}
+@keyframes jy-rit-bg{from{opacity:0}to{opacity:1}}
+@keyframes jy-rit-out{to{opacity:0}}
+@keyframes jy-rit-lift{to{transform:scale(.96) rotate(-3deg) translateY(-8px)}}
+/* 安静模式：不盖章、不撒彩点，只淡入 */
+.jy-ritual.calm .jy-ritual-card{animation:jy-rit-bg .2s ease both;transform:none}
+.jy-ritual.calm .jy-ritual-fx{display:none}
+@media (prefers-reduced-motion:reduce){.jy-ritual .jy-ritual-card{animation:jy-rit-bg .2s ease both;transform:none}}

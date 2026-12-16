@@ -1,0 +1,18 @@
+/* 深色模式的手工修正（自动转换之后加载，同优先级时以这里为准） */
+@media (prefers-color-scheme:dark){
+  /* 值班记录热力格：自动转换会把浅紫各级都压成深色，这里重给一条由暗到亮的色阶 */
+  :root .jyh-c.l0{background:#232740;box-shadow:inset 0 0 0 1.5px #343a5e}
+  :root .jyh-c.l1{background:#35346f}
+  :root .jyh-c.l2{background:#4d48b0}
+  :root .jyh-c.l3{background:#7068f0}
+  :root .jyh-c.l4{background:#a7a3ff}
+  :root .jyh-c.pre{background:repeating-linear-gradient(135deg,#1f2336 0 3px,#262a40 3px 6px)}
+  :root .jyh-c.td,:root .jyh-c.l0.td{box-shadow:inset 0 0 0 1.5px #a78bfa}
+  :root .jyh-c.sel{box-shadow:0 0 0 2px #e6e8ff}
+  /* 图例小方块写在行内样式里，只能用 !important 盖过 */
+  :root .jyh-leg i:nth-of-type(1){background:#232740!important;box-shadow:inset 0 0 0 1.5px #343a5e!important}
+  :root .jyh-leg i:nth-of-type(2){background:#35346f!important}
+  :root .jyh-leg i:nth-of-type(3){background:#4d48b0!important}
+  :root .jyh-leg i:nth-of-type(4){background:#7068f0!important}
+  :root .jyh-leg i:nth-of-type(5){background:#a7a3ff!important}
+}

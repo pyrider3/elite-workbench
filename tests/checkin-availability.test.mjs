@@ -32,3 +32,11 @@ test('10分钟课间休息共享打卡状态和第一班时限，11分钟不合�
  assert.equal(checkinAvailability([first,second],[],'测试甲',at('16:30')).label,'已超过打卡时限');
  assert.equal(checkinAvailability([first,{...second,start:'16:31'}],records.slice(0,1),'测试甲',at('16:31')).label,'拍照打卡');
 });
+test('第一班以出勤记录登记请假时，连班打卡期限按未请假的第二班计算',()=>{
+ const first={...shift,start:'14:30',end:'16:30',threshold:35},second={...shift,id:'b',start:'16:30',end:'18:30',threshold:35};
+ const leave=[{shiftId:'a',name:'测试甲',override:{status:'leave',hours:0}}],now=at('16:40');
+ assert.equal(checkinAvailability([first,second],[],'测试甲',now).label,'已超过打卡时限');
+ assert.equal(checkinAvailability([first,second],leave,'测试甲',now).label,'拍照打卡');
+ assert.equal(checkinAvailability([first,second],[{shiftId:'a',name:'测试甲',status:'leave'}],'测试甲',now).label,'拍照打卡');
+ assert.equal(checkinAvailability([first,second],[{...leave[0],name:'别人'}],'测试甲',now).label,'已超过打卡时限');
+});

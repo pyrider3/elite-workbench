@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Trophy} from 'lucide-react';
+const SCORE_ERROR_LIMIT=24999;
 type Player={rank:number,name:string,score:number};
 type Run={id:string,moves:number[],score:number,over:boolean,version:number,saved:number,name:string};
 async function api(route:string,body?:unknown){const response=await fetch('/api/games/2048/'+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(10000)});const data=await response.json();if(!response.ok)throw Error(data.error||'排行榜暂不可用');return data;}
@@ -8,7 +9,7 @@ export default function Game2048({name,onChooseName}:{name:string,onChooseName:(
  const [players,setPlayers]=useState<Player[]>([]),[mine,setMine]=useState<Player|null>(null),[total,setTotal]=useState(0),[loaded,setLoaded]=useState(false),[message,setMessage]=useState(''),[expanded,setExpanded]=useState(false);
  playerName.current=name;
  async function refresh(){try{const data=await api('leaderboard?name='+encodeURIComponent(playerName.current));if(alive.current){setPlayers(data.players);setMine(data.mine);setTotal(data.total);setLoaded(true)}}catch{if(alive.current)setMessage('排行榜暂未连接，游戏仍可继续。')}}
- async function save(){const current=run.current;if(!current||saving.current||!current.id||!current.score||!playerName.current||current.saved===current.version)return;
+ async function save(){const current=run.current;if(current&&current.score>=SCORE_ERROR_LIMIT){if(current.saved!==current.version&&alive.current){current.saved=current.version;setMessage('分数显示错误，本局不计入排行榜')}return}if(!current||saving.current||!current.id||!current.score||!playerName.current||current.saved===current.version)return;
   // A run keeps the player name it first used, even if identity changes mid-game.
   current.name ||= playerName.current;saving.current=true;const version=current.version;
   try{await api('score',{id:current.id,moves:current.moves,name:current.name});current.saved=version;if(alive.current){setMessage('最高分已同步');await refresh()}}

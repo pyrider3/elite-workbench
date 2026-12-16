@@ -1,3 +1,6 @@
+// Scores at or above this limit are shown as an error instead of a number.
+var SCORE_ERROR_LIMIT = 24999;
+
 function HTMLActuator() {
   this.tileContainer    = document.querySelector(".tile-container");
   this.scoreContainer   = document.querySelector(".score-container");
@@ -109,9 +112,10 @@ HTMLActuator.prototype.updateScore = function (score) {
   var difference = score - this.score;
   this.score = score;
 
-  this.scoreContainer.textContent = this.score;
+  var overLimit = this.score >= SCORE_ERROR_LIMIT;
+  this.scoreContainer.textContent = overLimit ? "错误" : this.score;
 
-  if (difference > 0) {
+  if (difference > 0 && !overLimit) {
     var addition = document.createElement("div");
     addition.classList.add("score-addition");
     addition.textContent = "+" + difference;
@@ -121,7 +125,7 @@ HTMLActuator.prototype.updateScore = function (score) {
 };
 
 HTMLActuator.prototype.updateBestScore = function (bestScore) {
-  this.bestContainer.textContent = bestScore;
+  this.bestContainer.textContent = bestScore >= SCORE_ERROR_LIMIT ? "错误" : bestScore;
 };
 
 HTMLActuator.prototype.message = function (won) {

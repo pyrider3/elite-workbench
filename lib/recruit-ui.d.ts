@@ -1,0 +1,13 @@
+export const CHOICE_TYPES:string[];
+export function toInputTime(ms:number|null|undefined):string;
+export function fromInputTime(value:string):number|null;
+export function cleanOptions(options:any[]|undefined):string[];
+export type DraftErrors={title?:string,general?:string,time?:string,max?:string,fields:Record<string,string>};
+export function checkDraft(draft:any):DraftErrors;
+export function hasErrors(errors:DraftErrors):boolean;
+export function checkAnswers(form:any,answers:Record<string,any>):Record<string,string>;
+export function entranceStatus(route:any,count:number,now:number):{key:'draft'|'paused'|'scheduled'|'closed'|'full'|'open',label:string};
+export function describeWindow(route:any):string;
+export type ResultRow={id:string,createdAt:number,cells:string[]};
+export function buildTable(responses:any[]):{columns:{key:string,label:string}[],rows:ResultRow[]};
+export function filterRows(rows:ResultRow[],query:string):ResultRow[];
